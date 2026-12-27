@@ -1,0 +1,12 @@
+<main>
+  <h1>Estudo DevOps</h1>
+
+  @if (resposta.error()) {
+    <p>Não foi possível falar com o backend.</p>
+  } @else if (resposta.hasValue()) {
+    <p>{{ resposta.value().mensagem }}</p>
+    <p>Versão do backend: {{ resposta.value().versao }}</p>
+  } @else {
+    <p>Carregando...</p>
+  }
+</main>

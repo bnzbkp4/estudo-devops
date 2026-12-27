@@ -1,0 +1,3 @@
+# O mvnw roda em Linux (Docker e CI), entao precisa de fim de linha LF
+mvnw text eol=lf
+*.cmd text eol=crlf
