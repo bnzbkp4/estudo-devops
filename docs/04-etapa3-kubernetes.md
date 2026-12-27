@@ -85,6 +85,9 @@ docker compose build
 kind load docker-image estudo-devops/backend:local estudo-devops/frontend:local --name estudo
 ```
 
+> A partir da etapa 6, o `kustomization.yaml` usa as imagens do GHCR e quem aplica é o
+> Argo CD. O `kind load` e o `apply` abaixo valem para o projeto até a tag `etapa-5`.
+
 ## 3. Aplicar os manifestos
 
 ```powershell

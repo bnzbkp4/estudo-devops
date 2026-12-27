@@ -10,3 +10,4 @@ Nginx, GitHub Actions e Argo CD.
 - [Etapa 3: Kubernetes](docs/04-etapa3-kubernetes.md)
 - [Etapa 4: Nginx na entrada](docs/05-etapa4-nginx.md)
 - [Etapa 5: CI com GitHub Actions](docs/06-etapa5-ci.md)
+- [Etapa 6: GitOps com Argo CD](docs/07-etapa6-argocd.md)
