@@ -68,7 +68,8 @@ Nunca `latest`: cada tag aponta para um código conhecido.
    ```
 3. Acompanhar em https://github.com/bnzbkp4/estudo-devops/actions.
 4. Ver as imagens em https://github.com/bnzbkp4?tab=packages.
-5. Tornar cada pacote público, para o cluster baixar sem senha: abrir o pacote,
+5. O cluster precisa baixar as imagens sem senha. Neste repositório os pacotes já
+   nasceram públicos. Se algum estiver privado: abrir o pacote,
    **Package settings**, **Change visibility**, **Public**.
 6. Testar o download (trocar `TAG`):
    ```powershell
