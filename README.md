@@ -7,3 +7,4 @@ Nginx, GitHub Actions e Argo CD.
 - [Etapa 0: Preparação](docs/01-etapa0-preparacao.md)
 - [Etapa 1: Aplicação mínima](docs/02-etapa1-aplicacao.md)
 - [Etapa 2: Containers](docs/03-etapa2-containers.md)
+- [Etapa 3: Kubernetes](docs/04-etapa3-kubernetes.md)

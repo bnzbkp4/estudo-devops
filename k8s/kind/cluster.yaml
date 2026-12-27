@@ -1,0 +1,12 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: estudo
+nodes:
+  - role: control-plane
+    # Liga localhost:8088 do Windows a porta 30080 do no.
+    # Sera usada pelo Nginx na etapa 4. So pode ser definida na criacao do cluster.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8088
+        listenAddress: "127.0.0.1"
+        protocol: TCP
