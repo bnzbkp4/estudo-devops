@@ -9,3 +9,4 @@ Nginx, GitHub Actions e Argo CD.
 - [Etapa 2: Containers](docs/03-etapa2-containers.md)
 - [Etapa 3: Kubernetes](docs/04-etapa3-kubernetes.md)
 - [Etapa 4: Nginx na entrada](docs/05-etapa4-nginx.md)
+- [Etapa 5: CI com GitHub Actions](docs/06-etapa5-ci.md)
