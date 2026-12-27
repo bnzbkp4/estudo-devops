@@ -1,0 +1,9 @@
+# Valores do Helm para o NGINX Gateway Fabric no Kind
+nginx:
+  service:
+    # O Kind nao tem balanceador de carga, por isso NodePort
+    type: NodePort
+    nodePorts:
+      # 30080 e a porta ligada a localhost:8088 no k8s/kind/cluster.yaml
+      - port: 30080
+        listenerPort: 80
