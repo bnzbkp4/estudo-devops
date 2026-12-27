@@ -6,3 +6,11 @@ resources:
   - backend.yaml
   - frontend.yaml
   - gateway.yaml
+# O CI atualiza os newTag a cada build. Nao edite a mao.
+images:
+  - name: estudo-devops/backend
+    newName: ghcr.io/bnzbkp4/estudo-devops-backend
+    newTag: sha-e443b2e
+  - name: estudo-devops/frontend
+    newName: ghcr.io/bnzbkp4/estudo-devops-frontend
+    newTag: sha-e443b2e

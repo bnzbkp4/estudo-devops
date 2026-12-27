@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    # Mudanca so de documentacao nao gera imagem nova
-    paths-ignore: ["**.md"]
+    # Documentacao e manifestos nao geram imagem nova.
+    # Sem o k8s/**, um rollback por git revert seria desfeito pelo proprio CI
+    paths-ignore: ["**.md", "k8s/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -78,3 +79,32 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.servico }}
           cache-to: type=gha,mode=max,scope=${{ matrix.servico }}
+
+  atualizar-manifestos:
+    needs: imagens
+    # So a branch main atualiza o ambiente
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: atualizar-manifestos
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Gravar a nova tag
+        working-directory: k8s/app
+        run: |
+          TAG="sha-${GITHUB_SHA::7}"
+          OWNER="${GITHUB_REPOSITORY_OWNER}"
+          for servico in backend frontend; do
+            kustomize edit set image "estudo-devops/$servico=ghcr.io/$OWNER/estudo-devops-$servico:$TAG"
+          done
+      - name: Commit e push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then exit 0; fi
+          git commit -am "deploy: imagens sha-${GITHUB_SHA::7}"
+          git pull --rebase
+          git push

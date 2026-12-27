@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: estudo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/bnzbkp4/estudo-devops.git
+    targetRevision: main
+    path: k8s/app
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: estudo
+  syncPolicy:
+    automated:
+      # Apaga do cluster o que sair do Git
+      prune: true
+      # Desfaz mudancas feitas direto no cluster
+      selfHeal: true
