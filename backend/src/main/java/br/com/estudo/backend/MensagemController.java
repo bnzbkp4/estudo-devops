@@ -7,9 +7,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class MensagemController {
 
+    private final MensagemRepository repositorio;
     private final String versao;
 
-    public MensagemController(@Value("${app.versao}") String versao) {
+    public MensagemController(MensagemRepository repositorio, @Value("${app.versao}") String versao) {
+        this.repositorio = repositorio;
         this.versao = versao;
     }
 
@@ -18,6 +20,6 @@ public class MensagemController {
 
     @GetMapping("/api/mensagem")
     public Mensagem mensagem() {
-        return new Mensagem("Ola do backend!", versao);
+        return new Mensagem(repositorio.ultimoTexto(), versao);
     }
 }

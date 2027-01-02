@@ -6,6 +6,7 @@ resources:
 - backend.yaml
 - frontend.yaml
 - gateway.yaml
+- postgres.yaml
 # O CI atualiza os newTag a cada build. Nao edite a mao.
 images:
 - name: estudo-devops/backend

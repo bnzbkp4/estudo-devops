@@ -4,6 +4,8 @@ metadata:
   name: backend-config
 data:
   APP_VERSAO: kubernetes
+  SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/estudo
+  SPRING_DATASOURCE_USERNAME: estudo
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -32,6 +34,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: backend-config
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credenciais
+                  key: senha
           resources:
             requests:
               cpu: 100m
