@@ -6,7 +6,7 @@ cada fase.
 | Fase | Conteúdo | Situação |
 |---|---|---|
 | 1 | Pull request, Dependabot e Trivy | Concluída |
-| 2 | PostgreSQL, Flyway e segredos | Não iniciada |
+| 2 | PostgreSQL, Flyway e segredos | Em andamento |
 | 3 | Prometheus, Grafana e Loki | Não iniciada |
 | 4 | Ambientes `dev` e `prod`, Argo Rollouts | Não iniciada |
 | 5 | Nuvem e Terraform | Não iniciada |
@@ -353,3 +353,185 @@ prints em `docs/img/` e acrescente aqui, por exemplo:
 2. Tente um `git push` direto na `main` e leia a recusa.
 3. Use em um PR uma imagem base antiga e leia o relatório do Trivy.
 4. Revise o primeiro PR do Dependabot antes de aceitar.
+
+---
+
+# Fase 2: PostgreSQL, Flyway e segredos
+
+## 2.1 O que muda
+
+```mermaid
+flowchart LR
+    NAV["Navegador"] --> GW["Nginx de entrada"]
+    GW -->|/| FE["frontend"]
+    GW -->|/api| BE["backend (2 réplicas)"]
+    BE -->|JDBC 5432| DB[("PostgreSQL<br/>StatefulSet db")]
+    DB --- PVC[("disco<br/>PersistentVolumeClaim")]
+    SEC["Secret db-credenciais<br/>(fora do Git)"] -.-> BE
+    SEC -.-> DB
+```
+
+A mensagem da tela deixa de estar escrita no código e passa a vir do banco.
+
+## 2.2 Teoria
+
+### Estado
+
+Os containers do backend e do frontend são **descartáveis**: podem ser apagados e recriados
+sem perda. Um banco guarda **estado**, e por isso precisa de um disco que sobreviva ao
+container.
+
+| | Compose | Kubernetes |
+|---|---|---|
+| Quem roda | Serviço `db` | `StatefulSet` |
+| Disco | Volume `dados-db` | `PersistentVolumeClaim` |
+| Nome na rede | `db` | Service `db` |
+
+**Deployment ou StatefulSet?** No Deployment os pods são iguais e trocáveis. No StatefulSet
+cada pod tem nome fixo (`db-0`) e o seu próprio disco.
+
+Em empresas, é comum usar o banco como serviço gerenciado, fora do cluster. Aqui ele fica
+dentro para aprender.
+
+### Migrações com Flyway
+
+Scripts SQL numerados em `backend/src/main/resources/db/migration`. Ao iniciar, o backend
+aplica os que ainda não rodaram e registra em `flyway_schema_history`.
+
+```mermaid
+sequenceDiagram
+    participant B as Backend
+    participant D as PostgreSQL
+    B->>D: existe flyway_schema_history?
+    B->>D: pega o bloqueio (só uma réplica migra)
+    B->>D: executa V1, V2... pendentes
+    B->>D: registra cada versão
+    Note over B: só então a aplicação fica pronta
+```
+
+Regras: nunca edite uma migração já aplicada, e lembre que voltar a imagem não desfaz o banco.
+
+### Segredos
+
+Senha não vai para o Git. Um `Secret` do Kubernetes é só **codificado** em Base64, não
+cifrado: quem tem acesso ao cluster consegue ler. Depois dá para evoluir para Sealed Secrets
+ou um cofre de senhas.
+
+| Ambiente | Onde fica a senha |
+|---|---|
+| Compose | Arquivo `.env` (no `.gitignore`) |
+| Kubernetes | `Secret db-credenciais`, criado à mão |
+| CI | Não precisa: o Testcontainers cria um banco temporário |
+
+## 2.3 Prática
+
+### Arquivos
+
+| Arquivo | Mudança |
+|---|---|
+| `backend/pom.xml` | `starter-jdbc`, `starter-flyway`, driver do PostgreSQL e Testcontainers |
+| `V1__cria_tabela_mensagem.sql` | Cria a tabela e insere a primeira mensagem |
+| `MensagemRepository.java` | Lê a mensagem com `JdbcClient` |
+| `application.properties` | Endereço do banco e *readiness* incluindo o banco |
+| `MensagemRepositoryTest.java` | Teste com PostgreSQL de verdade |
+| `compose.yaml` e `.env.example` | Serviço `db`, volume e senha |
+| `k8s/app/postgres.yaml` | Service e StatefulSet |
+| `k8s/app/backend.yaml` | Endereço no ConfigMap e senha vinda do Secret |
+
+### Liveness e readiness com banco
+
+| Verificação | Inclui o banco? | Banco fora do ar |
+|---|---|---|
+| *liveness* | Não | O backend **não** é reiniciado (reiniciar não conserta o banco) |
+| *readiness* | Sim | O backend sai do tráfego até o banco voltar |
+
+### Dois tipos de teste
+
+| Teste | Usa | Verifica |
+|---|---|---|
+| `MensagemControllerTest` | Repositório simulado | A camada web, em segundos |
+| `MensagemRepositoryTest` | Testcontainers | Migração e consulta em um banco real (exige Docker) |
+
+```powershell
+cd C:\git\estudo-devops\backend
+```
+```powershell
+.\mvnw.cmd test
+```
+
+### Rodar com Compose
+
+```powershell
+cd C:\git\estudo-devops
+```
+```powershell
+Copy-Item .env.example .env
+```
+
+Troque a senha no `.env` (`notepad .env`) **antes** de subir pela primeira vez.
+
+```powershell
+docker compose up --build -d --wait
+```
+```powershell
+docker compose exec db psql -U estudo -d estudo -c "select version, description from flyway_schema_history"
+```
+```powershell
+docker compose down
+```
+
+`down` mantém os dados. `down -v` apaga o volume. A senha é gravada no banco na primeira
+subida: trocá-la depois no `.env` causa erro de autenticação.
+
+### Preparar o Kubernetes, **antes do merge**
+
+O Argo CD não cria o Secret, porque ele não está no Git. Crie com uma senha aleatória:
+
+```powershell
+kubectl --context kind-estudo -n estudo create secret generic db-credenciais --from-literal=senha=$([guid]::NewGuid().ToString('N'))
+```
+```powershell
+kubectl --context kind-estudo -n estudo get secret db-credenciais
+```
+
+Apagar o cluster apaga o Secret e os dados. Ao recriar, crie o Secret de novo.
+
+### Conferir no cluster
+
+```powershell
+kubectl --context kind-estudo -n estudo get statefulset,pods,pvc
+```
+```powershell
+kubectl --context kind-estudo -n estudo exec db-0 -- psql -U estudo -d estudo -c "select * from mensagem"
+```
+
+## 2.4 O que aconteceu na prática
+
+| Problema | Causa | Solução |
+|---|---|---|
+| Teste falhou ao buscar a imagem | Download do Docker travou | `docker pull` e repetir |
+| PostgreSQL não iniciou a tempo no teste | Máquina sobrecarregada por clusters Kind ligados | Parar os clusters que não estão em uso |
+| `db-0` ficou `Pending` | Agendador do cluster caindo por falta de CPU | O mesmo |
+
+Resultados no Compose: migração aplicada, dado preservado após recriar os containers e, com o
+banco parado, *liveness* `200` e *readiness* `503`.
+
+Resultados no Kubernetes (em um namespace temporário, com o cluster `lab` parado): `db-0` pronto
+em cerca de 1 minuto, migração aplicada pelas 2 réplicas do backend e dado preservado depois de
+apagar o pod do banco.
+
+## 2.5 Erros comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| `CreateContainerConfigError` | Falta o Secret `db-credenciais` |
+| `password authentication failed` | Senha mudou depois que o banco foi criado |
+| `relation "mensagem" does not exist` | Migração não rodou: veja o log do backend |
+| `Validate failed: checksum mismatch` | Migração já aplicada foi editada |
+| `db-0` em `Pending` | Falta de recurso ou disco: `describe pod db-0` |
+
+## 2.6 Exercícios
+
+1. Crie `V2__adiciona_autor.sql` e mostre o autor na tela, com testes.
+2. Edite a V1 já aplicada e leia o erro. Depois desfaça.
+3. Apague o pod `db-0` e confira que os dados continuam.
