@@ -5,7 +5,7 @@ cada fase.
 
 | Fase | Conteúdo | Situação |
 |---|---|---|
-| 1 | Pull request, Dependabot e Trivy | Em andamento |
+| 1 | Pull request, Dependabot e Trivy | Concluída |
 | 2 | PostgreSQL, Flyway e segredos | Não iniciada |
 | 3 | Prometheus, Grafana e Loki | Não iniciada |
 | 4 | Ambientes `dev` e `prod`, Argo Rollouts | Não iniciada |
@@ -219,36 +219,67 @@ git pull --rebase
 ### E. Deixar o CI gravar na `main` protegida
 
 O job `atualizar-manifestos` faz push direto na `main`. Com a proteção, ele seria
-recusado. A saída é uma **deploy key**: uma chave SSH que vale só para este repositório e
-que pode ser liberada na regra.
+recusado. A saída é uma **deploy key**: um par de chaves SSH que vale só para este
+repositório e que pode ser liberado na regra.
 
-**Faça este passo você mesmo, antes de criar a regra.** A chave privada é um segredo: não
-a cole em conversas nem a coloque no Git.
+```mermaid
+flowchart LR
+    PUB["chave pública (.pub)"] -->|cadastrada em| DK["Deploy keys<br/>com escrita"]
+    PRIV["chave privada"] -->|guardada em| SEC["Secret DEPLOY_KEY"]
+    SEC -->|usada pelo| JOB["job atualizar-manifestos"]
+    JOB -->|autentica com| DK
+    DK -->|liberada na bypass list| MAIN["main protegida"]
+```
 
-1. Gerar o par de chaves, fora do repositório. Quando pedir senha (*passphrase*), pressione
-   Enter duas vezes:
+**Faça este passo você mesmo.** A chave privada é um segredo: não a cole em conversas nem a
+coloque no Git. **Rode um comando por vez.**
+
+1. Criar a pasta, se não existir:
+   ```powershell
+   New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh"
+   ```
+2. Gerar o par. Em `Enter passphrase`, pressione Enter duas vezes:
    ```powershell
    ssh-keygen -t ed25519 -C "ci-estudo-devops" -f "$env:USERPROFILE\.ssh\estudo_deploy"
    ```
-2. Copiar a chave **pública**:
+3. Copiar a chave **pública** (o comando não mostra nada na tela):
    ```powershell
    Get-Content "$env:USERPROFILE\.ssh\estudo_deploy.pub" | Set-Clipboard
    ```
-3. No repositório: **Settings**, **Deploy keys**, **Add deploy key**. Colar e marcar
-   **Allow write access**.
-4. Copiar a chave **privada**:
+4. No repositório: **Settings**, **Deploy keys**, **Add deploy key**. Colar o texto que
+   começa com `ssh-ed25519` e marcar **Allow write access**. A linha `SHA256:...` mostrada
+   pelo `ssh-keygen` é só a impressão digital, não é a chave.
+5. **Testar antes de continuar:**
    ```powershell
-   Get-Content -Raw "$env:USERPROFILE\.ssh\estudo_deploy" | Set-Clipboard
+   ssh -i "$env:USERPROFILE\.ssh\estudo_deploy" -o IdentitiesOnly=yes -T git@github.com
    ```
-5. **Settings**, **Secrets and variables**, **Actions**, **New repository secret**. Nome:
+   Na primeira conexão, só aceite se a impressão digital do servidor for
+   `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`. O esperado é
+   `Hi SEU_USUARIO/estudo-devops!`.
+6. Copiar a chave **privada**, da linha `BEGIN` até a `END`:
+   ```powershell
+   notepad "$env:USERPROFILE\.ssh\estudo_deploy"
+   ```
+7. **Settings**, **Secrets and variables**, **Actions**, **New repository secret**. Nome:
    `DEPLOY_KEY`. Colar.
-6. Apagar os arquivos e limpar a área de transferência:
+8. **Só depois de o CI gravar uma tag com sucesso**, apagar os arquivos:
    ```powershell
    Remove-Item "$env:USERPROFILE\.ssh\estudo_deploy", "$env:USERPROFILE\.ssh\estudo_deploy.pub"
    ```
    ```powershell
    Set-Clipboard " "
    ```
+
+#### O que aconteceu na prática
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| `.pub` não encontrado | A pasta `.ssh` não existia | Criar a pasta e gerar de novo |
+| Arquivo não encontrado ao copiar a privada | Arquivos apagados antes do teste | Gerar um par novo |
+| Falha no passo *Commit e push* | Segredo sem a chave certa | Cadastrar o par de novo |
+| `Could not read from remote repository` | Chave privada e pública não formavam o par cadastrado | Um par só, testado com `ssh -T` |
+
+Depois de corrigir, **Re-run failed jobs** na execução reaproveita as imagens já geradas.
 
 ### F. Proteger a `main`
 
@@ -291,6 +322,15 @@ git push -u origin feature/nome-da-mudanca
 
 Abrir o PR, esperar o verde, fazer o merge e apagar a branch.
 
+### Resultado da fase
+
+| Verificação | Resultado |
+|---|---|
+| PR com testes e Trivy antes do merge | Funcionando |
+| Dependabot | Abriu PRs do Maven e do Maven Wrapper, aceitos com as verificações verdes |
+| CI gravando a tag na `main` protegida | Funcionando, com a deploy key |
+| Deploy no cluster | **Não conferido:** a virtualização da máquina estava desligada |
+
 ## 1.5 Imagens das telas
 
 Os diagramas acima são desenhados pelo GitHub. Para guardar as telas reais, salve os
@@ -303,7 +343,7 @@ prints em `docs/img/` e acrescente aqui, por exemplo:
 |---|---|
 | Job vermelho no passo do Trivy | Falha grave com correção disponível (seção C) |
 | `protected branch` ou `rule violations` no push | Push direto na `main`: use uma branch |
-| Push do CI recusado | Deploy key sem escrita, ou fora da *bypass list* |
+| Push do CI recusado | Deploy key sem escrita, fora da *bypass list*, ou segredo errado |
 | `Load key ... error in libcrypto` | Chave privada colada incompleta |
 | PR esperando uma verificação para sempre | Nome da verificação na regra não existe |
 
