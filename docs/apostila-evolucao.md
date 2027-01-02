@@ -165,6 +165,32 @@ USER 101
 **A troca:** duas construções em dias diferentes podem ter pacotes diferentes. Quando a
 imagem base já vier atualizada, o `apk upgrade` não muda quase nada.
 
+#### Segunda rodada: sobrou o Nginx
+
+Depois do `apk upgrade`, restaram 6 falhas (4 CRITICAL e 2 HIGH), todas no pacote `nginx`
+1.30.6, corrigidas na 1.30.7. A imagem oficial instala o Nginx a partir do repositório
+**nginx.org** e fixa a versão, por isso o `apk upgrade` não o atualizava.
+
+```dockerfile
+FROM nginxinc/nginx-unprivileged:stable-alpine-slim AS runtime
+USER root
+RUN apk upgrade --no-cache \
+ && apk add --no-cache \
+      --repository "https://nginx.org/packages/alpine/v$(egrep -o '^[0-9]+\.[0-9]+' /etc/alpine-release)/main" \
+      'nginx>=1.30.7'
+USER 101
+```
+
+- **`slim`:** menos pacotes, portanto menos falhas possíveis.
+- **`nginx>=1.30.7`:** exige no mínimo a versão corrigida.
+- **Teste no CI:** o passo *Testar se o frontend sobe* inicia o container e pede a página.
+  Um exame limpo não garante que a imagem funciona.
+
+Quando a imagem oficial já trouxer a versão corrigida, essa instalação pode ser removida.
+
+**Lições:** leia a coluna *Library* antes de corrigir, e lembre que a imagem base também é
+uma dependência sua.
+
 ### D. Enviar pela branch
 
 ```powershell

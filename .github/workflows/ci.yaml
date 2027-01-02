@@ -96,6 +96,17 @@ jobs:
           ignore-unfixed: true
           # 1 = o job falha e a imagem nao e publicada
           exit-code: "1"
+      - name: Testar se o frontend sobe
+        if: matrix.servico == 'frontend'
+        env:
+          IMAGEM: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          # O nginx.conf procura o host "backend" ao iniciar
+          docker run -d --name teste --add-host backend:127.0.0.1 -p 8080:8080 "$IMAGEM"
+          sleep 3
+          docker logs teste
+          curl --fail http://localhost:8080/
+          docker rm -f teste
       - name: Publicar a imagem
         if: github.event_name != 'pull_request'
         run: docker push --all-tags ghcr.io/${{ github.repository_owner }}/estudo-devops-${{ matrix.servico }}
