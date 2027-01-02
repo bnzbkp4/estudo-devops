@@ -46,8 +46,7 @@ jobs:
 
   imagens:
     needs: [testar-backend, testar-frontend]
-    # Pull request so testa, nao publica
-    if: github.event_name != 'pull_request'
+    # Em pull request constroi e examina, mas nao publica
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -59,6 +58,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -74,11 +74,27 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: ./${{ matrix.servico }}
-          push: true
+          # Primeiro so carrega a imagem no runner, para examinar antes de publicar
+          load: true
+          push: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.servico }}
           cache-to: type=gha,mode=max,scope=${{ matrix.servico }}
+      - name: Examinar a imagem com Trivy
+        # Action de terceiros fixada pelo SHA do commit (v0.36.0)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: v0.77.0
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          severity: HIGH,CRITICAL
+          # Ignora falhas que ainda nao tem correcao
+          ignore-unfixed: true
+          # 1 = o job falha e a imagem nao e publicada
+          exit-code: "1"
+      - name: Publicar a imagem
+        if: github.event_name != 'pull_request'
+        run: docker push --all-tags ghcr.io/${{ github.repository_owner }}/estudo-devops-${{ matrix.servico }}
 
   atualizar-manifestos:
     needs: imagens
@@ -92,6 +108,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
+          # Chave que pode gravar na main protegida.
+          # Enquanto o segredo nao existir, o checkout usa o GITHUB_TOKEN
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
       - name: Gravar a nova tag
         working-directory: k8s/app
         run: |
