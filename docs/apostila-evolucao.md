@@ -142,6 +142,29 @@ versão corrigida.
 Se decidir aceitar um risco por um tempo, registre o CVE em um arquivo `.trivyignore`, com
 um comentário explicando o motivo e a data para rever.
 
+### Caso real: a primeira execução falhou
+
+No primeiro pull request, o Trivy barrou a imagem do frontend: **39 falhas HIGH/CRITICAL
+com correção disponível**, em pacotes do Alpine 3.24.2 que vieram da imagem base
+`nginx-unprivileged`. O nosso código não tinha mudado.
+
+A correção foi atualizar os pacotes no estágio final dos dois Dockerfiles:
+
+```dockerfile
+FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+USER root
+RUN apk upgrade --no-cache
+USER 101
+```
+
+| Ajuste no `ci.yaml` | Motivo |
+|---|---|
+| `no-cache-filters: runtime` | Sem ele, o `apk upgrade` viria do cache, com pacotes antigos |
+| `fail-fast: false` | A falha do frontend cancelava o exame do backend |
+
+**A troca:** duas construções em dias diferentes podem ter pacotes diferentes. Quando a
+imagem base já vier atualizada, o `apk upgrade` não muda quase nada.
+
 ### D. Enviar pela branch
 
 ```powershell

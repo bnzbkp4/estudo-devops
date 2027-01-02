@@ -52,6 +52,8 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # A falha de uma imagem nao cancela o exame da outra
+      fail-fast: false
       matrix:
         servico: [backend, frontend]
     steps:
@@ -76,6 +78,8 @@ jobs:
           context: ./${{ matrix.servico }}
           # Primeiro so carrega a imagem no runner, para examinar antes de publicar
           load: true
+          # Refaz o estagio final, para o apk upgrade nao vir do cache
+          no-cache-filters: runtime
           push: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
