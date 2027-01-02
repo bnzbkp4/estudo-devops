@@ -6,7 +6,7 @@ cada fase.
 | Fase | Conteúdo | Situação |
 |---|---|---|
 | 1 | Pull request, Dependabot e Trivy | Concluída |
-| 2 | PostgreSQL, Flyway e segredos | Em andamento |
+| 2 | PostgreSQL, Flyway e segredos | Concluída |
 | 3 | Prometheus, Grafana e Loki | Não iniciada |
 | 4 | Ambientes `dev` e `prod`, Argo Rollouts | Não iniciada |
 | 5 | Nuvem e Terraform | Não iniciada |
@@ -512,6 +512,7 @@ kubectl --context kind-estudo -n estudo exec db-0 -- psql -U estudo -d estudo -c
 | Teste falhou ao buscar a imagem | Download do Docker travou | `docker pull` e repetir |
 | PostgreSQL não iniciou a tempo no teste | Máquina sobrecarregada por clusters Kind ligados | Parar os clusters que não estão em uso |
 | `db-0` ficou `Pending` | Agendador do cluster caindo por falta de CPU | O mesmo |
+| Depois do merge, `Synced` mas `Progressing`, sem criar o `db-0` | Outro cluster Kind ligado de novo, consumindo a CPU | `docker stop lab-control-plane` |
 
 Resultados no Compose: migração aplicada, dado preservado após recriar os containers e, com o
 banco parado, *liveness* `200` e *readiness* `503`.
@@ -519,6 +520,19 @@ banco parado, *liveness* `200` e *readiness* `503`.
 Resultados no Kubernetes (em um namespace temporário, com o cluster `lab` parado): `db-0` pronto
 em cerca de 1 minuto, migração aplicada pelas 2 réplicas do backend e dado preservado depois de
 apagar o pod do banco.
+
+### Depois do merge
+
+| Verificação | Resultado |
+|---|---|
+| CI da `main` | Passou e gravou a tag nova |
+| Argo CD | `Synced` e `Healthy` |
+| Banco | `db-0` rodando, disco de 1 GiB, migração 1 aplicada |
+| Aplicação | `http://localhost:8088/api/mensagem` responde `Ola do banco de dados!` |
+
+Enquanto os pods novos não ficaram prontos, os antigos continuaram atendendo: a aplicação não
+saiu do ar. `Synced` significa que o Argo aplicou o que está no Git; só `Healthy` significa que
+está funcionando.
 
 ## 2.5 Erros comuns
 
