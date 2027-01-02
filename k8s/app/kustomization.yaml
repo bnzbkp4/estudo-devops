@@ -10,7 +10,7 @@ resources:
 images:
 - name: estudo-devops/backend
   newName: ghcr.io/bnzbkp4/estudo-devops-backend
-  newTag: sha-08e9e17
+  newTag: sha-0f0d64b
 - name: estudo-devops/frontend
   newName: ghcr.io/bnzbkp4/estudo-devops-frontend
-  newTag: sha-08e9e17
+  newTag: sha-0f0d64b
