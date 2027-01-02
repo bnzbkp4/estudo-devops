@@ -11,7 +11,9 @@ COPY src/ src/
 RUN ./mvnw -B package -DskipTests
 
 # Estagio 2: executa (so JRE e o jar)
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine AS runtime
+# Aplica as correcoes de seguranca do Alpine
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 RUN addgroup -S app && adduser -S app -G app
